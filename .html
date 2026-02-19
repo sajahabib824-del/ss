@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Abb Particle System</title>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0a0a0a;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            touch-action: none;
+        }
+
+        #canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Logo Abb */
+        .logo {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        .logo .abb {
+            font-size: 32px;
+            font-weight: bold;
+            color: #00bfff;
+            text-shadow: 0 0 20px rgba(0, 191, 255, 0.5);
+            letter-spacing: 2px;
+        }
+
+        .logo .particle {
+            font-size: 12px;
+            color: #ffffff;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            margin-top: -5px;
+        }
+
+        /* Menu Button */
+        .menu-btn {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 40px;
+            height: 40px;
+            cursor: pointer;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 6px;
+            padding: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+        }
+
+        .menu-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .menu-btn span {
+            display: block;
+            height: 3px;
+            background: #fff;
+            border-radius: 2px;
+            transition: all 0.3s ease;
+        }
+
+        .menu-btn span:nth-child(1) { width: 100%; }
+        .menu-btn span:nth-child(2) { width: 75%; }
+        .menu-btn span:nth-child(3) { width: 50%; }
+
+        .menu-btn.active span:nth-child(1) {
+            transform: rotate(45deg) translate(6px, 6px);
+        }
+
+        .menu-btn.active span:nth-child(2) {
+            opacity: 0;
+        }
+
+        .menu-btn.active span:nth-child(3) {
+            width: 100%;
+            transform: rotate(-45deg) translate(6px, -6px);
+        }
+
+        /* Menu Dropdown */
+        .menu-dropdown {
+            position: fixed;
+            top: 70px;
+            right: 20px;
+            background: rgba(10, 10, 10, 0.95);
+            border: 1px solid rgba(0, 191, 255, 0.3);
+            border-radius: 12px;
+            padding: 10px;
+            z-index: 99;
+            min-width: 200px;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-10px);
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .menu-dropdown.active {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+
+        .menu-item {
+            padding: 12px 16px;
+            color: #fff;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+        }
+
+        .menu-item:hover {
+            background: rgba(0, 191, 255, 0.2);
+            color: #00bfff;
+        }
+
+        .menu-item i {
+            width: 20px;
+            text-align: center;
+        }
+
+        /* Submenu */
+        .submenu {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+            margin-left: 10px;
+            border-left: 2px solid rgba(0, 191, 255, 0.3);
+        }
+
+        .submenu.active {
+            max-height: 300px;
+        }
+
+        .submenu-item {
+            padding: 10px 16px;
+            color: #aaa;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.3s ease;
+        }
+
+        .submenu-item:hover {
+            color: #00bfff;
+            padding-left: 20px;
+        }
+
+        /* Tutorial Modal */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 200;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: linear-gradient(145deg, #1a1a2e, #0f0f1e);
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 500px;
+            width: 100%;
+            border: 1px solid rgba(0, 191, 255, 0.3);
+            position: relative;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            width: 35px;
+            height: 35px;
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            border-radius: 50%;
+            color: #fff;
+            cursor: pointer;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+
+        .modal-close:hover {
+            background: rgba(255, 0, 0, 0.3);
+            transform: rotate(90deg);
+        }
+
+        .modal h2 {
+            color: #00bfff;
+            margin-bottom: 20px;
+            font-size: 24px;
+            text-align: center;
+        }
+
+        .tutorial-item {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            margin-bottom: 15px;
+            border: 1px solid rgba(0, 191, 255, 0.1);
+        }
+
+        .tutorial-icon {
+            width: 60px;
+            height: 60px;
+            background: rgba(0, 191, 255, 0.2);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 30px;
+            flex-shrink: 0;
+        }
+
+        .tutorial-text h3 {
+            color: #fff;
+            font-size: 16px;
+            margin-bottom: 5px;
+        }
+
+        .tutorial-text p {
+            color: #aaa;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+
+        /* Text Edit Modal */
+        .text-edit-modal .input-group {
+            margin-bottom: 20px;
+        }
+
+        .text-edit-modal label {
+            display: block;
+            color: #aaa;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .text-edit-modal input {
+            width: 100%;
+            padding: 12px 16px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(0, 191, 255, 0.3);
+            border-radius: 8px;
+            color: #fff;
+            font-size: 16px;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .text-edit-modal input:focus {
+            border-color: #00bfff;
+            box-shadow: 0 0 10px rgba(0, 191, 255, 0.3);
+        }
+
+        .btn-primary {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #00bfff, #0080ff);
+            border: none;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0, 191, 255, 0.4);
+        }
+
+        /* Camera Preview */
+        .camera-preview {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            width: 160px;
+            height: 120px;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 2px solid rgba(0, 191, 255, 0.3);
+            z-index: 50;
+            background: #000;
+        }
+
+        .camera-preview video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1);
+        }
+
+        .camera-preview .label {
+            position: absolute;
+            bottom: 5px;
+            left: 5px;
+            font-size: 10px;
+            color: #00bfff;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        /* Status Indicator */
+        .status {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 10px 20px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 20px;
+            color: #fff;
+            font-size: 12px;
+            z-index: 50;
+            border: 1px solid rgba(0, 191, 255, 0.3);
+        }
+
+        .status.detected {
+            background: rgba(0, 191, 255, 0.2);
+            color: #00bfff;
+            border-color: #00bfff;
+        }
+
+        /* Loading Screen */
+        .loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #0a0a0a;
+            z-index: 300;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.5s ease;
+        }
+
+        .loading.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .loading-spinner {
+            width: 60px;
+            height: 60px;
+            border: 3px solid rgba(0, 191, 255, 0.3);
+            border-top-color: #00bfff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading p {
+            color: #00bfff;
+            margin-top: 20px;
+            font-size: 14px;
+            letter-spacing: 2px;
+        }
+
+        /* Mobile Optimizations */
+        @media (max-width: 768px) {
+            .logo .abb {
+                font-size: 24px;
+            }
+
+            .logo .particle {
+                font-size: 10px;
+            }
+
+            .camera-preview {
+                width: 120px;
+                height: 90px;
+                bottom: 70px;
+            }
+
+            .menu-dropdown {
+                right: 10px;
+                left: 10px;
+                min-width: auto;
+            }
+
+            .modal-content {
+                padding: 20px;
+                margin: 10px;
+            }
+
+            .tutorial-item {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+
+        /* Particle Shape Preview */
+        .shape-preview {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            margin-right: 10px;
+        }
+
+        .shape-saturn { background: rgba(255, 200, 100, 0.2); }
+        .shape-open { background: rgba(100, 255, 100, 0.2); }
+        .shape-text { background: rgba(100, 200, 255, 0.2); }
+        .shape-heart { background: rgba(255, 100, 150, 0.2); }
+    </style>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div class="loading" id="loading">
+        <div class="loading-spinner"></div>
+        <p>Memuat Particle System...</p>
+    </div>
+
+    <!-- Canvas -->
+    <canvas id="canvas"></canvas>
+
+    <!-- Logo -->
+    <div class="logo">
+        <div class="abb">Abb</div>
+        <div class="particle">Particle</div>
+    </div>
+
+    <!-- Menu Button -->
+    <div class="menu-btn" id="menuBtn">
+        <span></span>
+        <span></span>
+        <span></span>
+    </div>
+
+    <!-- Menu Dropdown -->
+    <div class="menu-dropdown" id="menuDropdown">
+        <div class="menu-item" onclick="showTutorial()">
+            <span>📖</span> Tutorial
+        </div>
+        <div class="menu-item" onclick="toggleSubmenu('shapesSubmenu')">
+            <span>🎨</span> Bentuk
+        </div>
+        <div class="submenu" id="shapesSubmenu">
+            <div class="submenu-item" onclick="forceShape('saturn')">
+                <span class="shape-preview shape-saturn">🪐</span> Saturnus (Kepal)
+            </div>
+            <div class="submenu-item" onclick="forceShape('open')">
+                <span class="shape-preview shape-open">✋</span> Buka Telapak
+            </div>
+            <div class="submenu-item" onclick="forceShape('text')">
+                <span class="shape-preview shape-text">✌️</span> Dua Jari (Teks)
+            </div>
+            <div class="submenu-item" onclick="forceShape('heart')">
+                <span class="shape-preview shape-heart">🤘</span> Metal (Hati)
+            </div>
+        </div>
+        <div class="menu-item" onclick="showTextEdit()">
+            <span>✏️</span> Edit Teks
+        </div>
+    </div>
+
+    <!-- Camera Preview -->
+    <div class="camera-preview">
+        <video id="inputVideo" playsinline></video>
+        <div class="label">ANDRIAN VISION</div>
+    </div>
+
+    <!-- Status -->
+    <div class="status" id="status">Menunggu tangan...</div>
+
+    <!-- Tutorial Modal -->
+    <div class="modal" id="tutorialModal">
+        <div class="modal-content">
+            <button class="modal-close" onclick="closeModal('tutorialModal')">×</button>
+            <h2>🎮 Tutorial Gesture</h2>
+            
+            <div class="tutorial-item">
+                <div class="tutorial-icon">✊</div>
+                <div class="tutorial-text">
+                    <h3>Tangan Mengepal</h3>
+                    <p>Tahan kepalan tangan untuk membuat bentuk planet Saturnus 3D yang berputar</p>
+                </div>
+            </div>
+
+            <div class="tutorial-item">
+                <div class="tutorial-icon">✋</div>
+                <div class="tutorial-text">
+                    <h3>Telapak Terbuka</h3>
+                    <p>Buka telapak tangan untuk membuat partikel berkumpul di tengah dengan partikel lain berlarian</p>
+                </div>
+            </div>
+
+            <div class="tutorial-item">
+                <div class="tutorial-icon">✌️</div>
+                <div class="tutorial-text">
+                    <h3>Dua Jari (Peace)</h3>
+                    <p>Angkat jari telunjuk dan tengah untuk menampilkan teks yang dapat diedit</p>
+                </div>
+            </div>
+
+            <div class="tutorial-item">
+                <div class="tutorial-icon">🤘</div>
+                <div class="tutorial-text">
+                    <h3>Metal / Rock</h3>
+                    <p>Bentuk tangan metal untuk membuat hati 3D yang berdetak</p>
+                </div>
+            </div>
+
+            <div class="tutorial-item">
+                <div class="tutorial-icon">👋</div>
+                <div class="tutorial-text">
+                    <h3>Gerakan Tangan</h3>
+                    <p>Gerakkan tangan ke kiri, kanan, atas, atau bawah untuk menggerakkan bentuk partikel</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Text Edit Modal -->
+    <div class="modal text-edit-modal" id="textEditModal">
+        <div class="modal-content">
+            <button class="modal-close" onclick="closeModal('textEditModal')">×</button>
+            <h2>✏️ Edit Teks</h2>
+            
+            <div class="input-group">
+                <label>Teks yang ditampilkan saat gesture dua jari:</label>
+                <input type="text" id="textInput" value="I LOVE U" maxlength="20">
+            </div>
+
+            <button class="btn-primary" onclick="saveText()">Simpan Perubahan</button>
+        </div>
+    </div>
+
+    <script>
+        // Canvas setup
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        let width, height;
+        let particles = [];
+        let stars = [];
+        let handPosition = { x: 0.5, y: 0.5 };
+        let currentGesture = 'none';
+        let targetShape = 'none';
+        let customText = 'I LOVE U';
+        let isForcedShape = false;
+        let forcedShapeTimer = null;
+        let time = 0;
+
+        // Resize canvas
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            initStars();
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Initialize background stars
+        function initStars() {
+            stars = [];
+            const starCount = Math.floor((width * height) / 4000);
+            for (let i = 0; i < starCount; i++) {
+                stars.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    size: Math.random() * 2 + 0.5,
+                    opacity: Math.random() * 0.8 + 0.2,
+                    twinkleSpeed: Math.random() * 0.02 + 0.01,
+                    twinklePhase: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        // Particle class
+        class Particle {
+            constructor() {
+                this.reset();
+            }
+
+            reset() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.z = Math.random() * 1000;
+                this.vx = (Math.random() - 0.5) * 2;
+                this.vy = (Math.random() - 0.5) * 2;
+                this.vz = (Math.random() - 0.5) * 2;
+                this.size = Math.random() * 3 + 1;
+                this.baseSize = this.size;
+                this.color = { r: 0, g: 191, b: 255 };
+                this.targetX = null;
+                this.targetY = null;
+                this.targetZ = null;
+                this.life = 1;
+                this.energy = Math.random() * 0.5 + 0.5;
+            }
+
+            update() {
+                // Apply hand position influence
+                const handX = handPosition.x * width;
+                const handY = handPosition.y * height;
+
+                // Different behaviors based on gesture
+                switch (currentGesture) {
+                    case 'fist': // Saturn
+                        this.updateSaturn(handX, handY);
+                        break;
+                    case 'open': // Open palm - particles gather in center with wandering ones
+                        this.updateOpenPalm(handX, handY);
+                        break;
+                    case 'peace': // Two fingers - text
+                        this.updateText(handX, handY);
+                        break;
+                    case 'metal': // Heart
+                        this.updateHeart(handX, handY);
+                        break;
+                    default:
+                        this.updateDefault();
+                }
+
+                // Update position
+                this.x += this.vx;
+                this.y += this.vy;
+                this.z += this.vz;
+
+                // Boundary check
+                if (this.x < 0 || this.x > width) this.vx *= -1;
+                if (this.y < 0 || this.y > height) this.vy *= -1;
+                if (this.z < 0 || this.z > 2000) this.vz *= -1;
+            }
+
+            updateSaturn(handX, handY) {
+                // Create 3D Saturn shape
+                const angle = Math.atan2(this.y - handY, this.x - handX);
+                const distance = Math.sqrt((this.x - handX) ** 2 + (this.y - handY) ** 2);
+                
+                // Planet body
+                const planetRadius = 80;
+                const ringInnerRadius = 120;
+                const ringOuterRadius = 200;
+                
+                // Tilted ring effect
+                const tiltAngle = Math.PI / 6;
+                const cosTilt = Math.cos(tiltAngle);
+                const sinTilt = Math.sin(tiltAngle);
+                
+                // 3D rotation
+                const rotY = time * 0.5;
+                const cosRot = Math.cos(rotY);
+                const sinRot = Math.sin(rotY);
+                
+                // Determine if particle should be in ring or planet
+                const isRing = Math.random() > 0.3;
+                
+                if (isRing) {
+                    // Ring particles
+                    const ringAngle = Math.random() * Math.PI * 2;
+                    const ringRadius = ringInnerRadius + Math.random() * (ringOuterRadius - ringInnerRadius);
+                    
+                    // 3D ring coordinates
+                    let rx = Math.cos(ringAngle) * ringRadius;
+                    let ry = Math.sin(ringAngle) * ringRadius * 0.3; // Flattened ring
+                    let rz = Math.sin(ringAngle) * ringRadius;
+                    
+                    // Rotate
+                    const newX = rx * cosRot - rz * sinRot;
+                    const newZ = rx * sinRot + rz * cosRot;
+                    
+                    this.targetX = handX + newX;
+                    this.targetY = handY + ry;
+                    this.targetZ = 500 + newZ;
+                    
+                    this.color = { r: 200, g: 150, b: 100 }; // Gold ring color
+                } else {
+                    // Planet body
+                    const phi = Math.random() * Math.PI * 2;
+                    const theta = Math.random() * Math.PI;
+                    const r = Math.random() * planetRadius;
+                    
+                    let px = r * Math.sin(theta) * Math.cos(phi);
+                    let py = r * Math.sin(theta) * Math.sin(phi);
+                    let pz = r * Math.cos(theta);
+                    
+                    // Rotate
+                    const newX = px * cosRot - pz * sinRot;
+                    const newZ = px * sinRot + pz * cosRot;
+                    
+                    this.targetX = handX + newX;
+                    this.targetY = handY + py;
+                    this.targetZ = 500 + newZ;
+                    
+                    // Planet color gradient
+                    const shade = (Math.sin(phi + rotY) + 1) / 2;
+                    this.color = {
+                        r: Math.floor(100 + shade * 100),
+                        g: Math.floor(150 + shade * 50),
+                        b: Math.floor(200 + shade * 55)
+                    };
+                }
+
+                // Move towards target
+                const dx = this.targetX - this.x;
+                const dy = this.targetY - this.y;
+                const dz = this.targetZ - this.z;
+                
+                this.vx += dx * 0.02;
+                this.vy += dy * 0.02;
+                this.vz += dz * 0.02;
+                
+                // Damping
+                this.vx *= 0.95;
+                this.vy *= 0.95;
+                this.vz *= 0.95;
+                
+                // Size based on z-depth
+                const scale = 1000 / (1000 + this.z);
+                this.size = this.baseSize * scale * 2;
+            }
+
+            updateOpenPalm(handX, handY) {
+                // Central sphere with wandering particles
+                const centerRadius = 60;
+                const distance = Math.sqrt((this.x - handX) ** 2 + (this.y - handY) ** 2);
+                
+                // 70% particles form central sphere, 30% wander
+                if (Math.random() > 0.3) {
+                    // Central sphere
+                    const angle = Math.random() * Math.PI * 2;
+                    const elevation = (Math.random() - 0.5) * Math.PI;
+                    const r = Math.random() * centerRadius;
+                    
+                    this.targetX = handX + r * Math.cos(angle) * Math.cos(elevation);
+                    this.targetY = handY + r * Math.sin(elevation);
+                    this.targetZ = 500 + r * Math.sin(angle) * Math.cos(elevation);
+                    
+                    this.color = { r: 0, g: 255, b: 200 };
+                } else {
+                    // Wandering particles
+                    this.targetX = handX + (Math.random() - 0.5) * 400;
+                    this.targetY = handY + (Math.random() - 0.5) * 400;
+                    this.targetZ = 500 + (Math.random() - 0.5) * 400;
+                    
+                    this.color = { r: 100, g: 200, b: 255 };
+                }
+
+                const dx = this.targetX - this.x;
+                const dy = this.targetY - this.y;
+                const dz = this.targetZ - this.z;
+                
+                this.vx += dx * 0.015;
+                this.vy += dy * 0.015;
+                this.vz += dz * 0.015;
+                
+                this.vx *= 0.96;
+                this.vy *= 0.96;
+                this.vz *= 0.96;
+                
+                const scale = 1000 / (1000 + this.z);
+                this.size = this.baseSize * scale * 1.5;
+            }
+
+            updateText(handX, handY) {
+                // Create text from particles
+                const text = customText;
+                const fontSize = Math.min(100, width / text.length * 1.5);
+                
+                // Create offscreen canvas for text
+                const offCanvas = document.createElement('canvas');
+                const offCtx = offCanvas.getContext('2d');
+                offCanvas.width = fontSize * text.length;
+                offCanvas.height = fontSize * 1.5;
+                
+                offCtx.font = `bold ${fontSize}px Arial`;
+                offCtx.fillStyle = 'white';
+                offCtx.textAlign = 'center';
+                offCtx.textBaseline = 'middle';
+                offCtx.fillText(text, offCanvas.width / 2, offCanvas.height / 2);
+                
+                const imageData = offCtx.getImageData(0, 0, offCanvas.width, offCanvas.height);
+                const pixels = imageData.data;
+                
+                // Sample random pixel from text
+                let attempts = 0;
+                let found = false;
+                
+                while (attempts < 10 && !found) {
+                    const px = Math.floor(Math.random() * offCanvas.width);
+                    const py = Math.floor(Math.random() * offCanvas.height);
+                    const idx = (py * offCanvas.width + px) * 4;
+                    
+                    if (pixels[idx + 3] > 128) {
+                        this.targetX = handX + (px - offCanvas.width / 2) * 0.8;
+                        this.targetY = handY + (py - offCanvas.height / 2) * 0.8;
+                        this.targetZ = 500;
+                        found = true;
+                        
+                        // Gradient color based on x position
+                        const hue = (px / offCanvas.width) * 60 + 180; // Blue to cyan
+                        const rgb = hslToRgb(hue / 360, 1, 0.5);
+                        this.color = { r: rgb[0], g: rgb[1], b: rgb[2] };
+                    }
+                    attempts++;
+                }
+                
+                if (!found) {
+                    this.targetX = handX + (Math.random() - 0.5) * 200;
+                    this.targetY = handY + (Math.random() - 0.5) * 100;
+                    this.targetZ = 500;
+                }
+
+                const dx = this.targetX - this.x;
+                const dy = this.targetY - this.y;
+                const dz = this.targetZ - this.z;
+                
+                this.vx += dx * 0.03;
+                this.vy += dy * 0.03;
+                this.vz += dz * 0.03;
+                
+                this.vx *= 0.92;
+                this.vy *= 0.92;
+                this.vz *= 0.92;
+                
+                const scale = 1000 / (1000 + this.z);
+                this.size = this.baseSize * scale * 2;
+            }
+
+            updateHeart(handX, handY) {
+                // Beating heart shape
+                const beat = Math.sin(time * 8) * 0.1 + 1; // Heartbeat effect
+                const heartScale = 80 * beat;
+                
+                // Parametric heart equation
+                const t = Math.random() * Math.PI * 2;
+                const heartX = 16 * Math.sin(t) ** 3;
+                const heartY = -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t));
+                
+                // Add some 3D depth
+                const depth = Math.sin(t * 3 + time) * 30;
+                
+                this.targetX = handX + heartX * heartScale / 16;
+                this.targetY = handY + heartY * heartScale / 16 - 20;
+                this.targetZ = 500 + depth;
+                
+                // Heart color with pulse
+                const intensity = (Math.sin(time * 8) + 1) / 2 * 0.5 + 0.5;
+                this.color = {
+                    r: Math.floor(255 * intensity),
+                    g: Math.floor(100 * intensity),
+                    b: Math.floor(150 * intensity)
+                };
+
+                const dx = this.targetX - this.x;
+                const dy = this.targetY - this.y;
+                const dz = this.targetZ - this.z;
+                
+                this.vx += dx * 0.025;
+                this.vy += dy * 0.025;
+                this.vz += dz * 0.025;
+                
+                this.vx *= 0.94;
+                this.vy *= 0.94;
+                this.vz *= 0.94;
+                
+                const scale = 1000 / (1000 + this.z);
+                this.size = this.baseSize * scale * 2.5;
+            }
+
+            updateDefault() {
+                // Floating particles
+                this.vx += (Math.random() - 0.5) * 0.5;
+                this.vy += (Math.random() - 0.5) * 0.5;
+                this.vz += (Math.random() - 0.5) * 0.5;
+                
+                this.vx *= 0.99;
+                this.vy *= 0.99;
+                this.vz *= 0.99;
+                
+                // Gentle attraction to center
+                const cx = width / 2;
+                const cy = height / 2;
+                this.vx += (cx - this.x) * 0.0001;
+                this.vy += (cy - this.y) * 0.0001;
+                
+                this.color = { r: 0, g: 191, b: 255 };
+                this.size = this.baseSize;
+            }
+
+            draw() {
+                const scale = 1000 / (1000 + this.z);
+                const alpha = Math.min(1, scale);
+                
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, Math.max(0.5, this.size * scale), 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(${this.color.r}, ${this.color.g}, ${this.color.b}, ${alpha})`;
+                ctx.fill();
+                
+                // Glow effect
+                if (this.size > 2) {
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.size * scale * 2, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(${this.color.r}, ${this.color.g}, ${this.color.b}, ${alpha * 0.3})`;
+                    ctx.fill();
+                }
+            }
+        }
+
+        // Initialize particles
+        function initParticles() {
+            particles = [];
+            const particleCount = width < 768 ? 1500 : 3000;
+            for (let i = 0; i < particleCount; i++) {
+                particles.push(new Particle());
+            }
+        }
+        initParticles();
+
+        // HSL to RGB conversion
+        function hslToRgb(h, s, l) {
+            let r, g, b;
+            if (s === 0) {
+                r = g = b = l;
+            } else {
+                const hue2rgb = (p, q, t) => {
+                    if (t < 0) t += 1;
+                    if (t > 1) t -= 1;
+                    if (t < 1/6) return p + (q - p) * 6 * t;
+                    if (t < 1/2) return q;
+                    if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+                    return p;
+                };
+                const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+                const p = 2 * l - q;
+                r = hue2rgb(p, q, h + 1/3);
+                g = hue2rgb(p, q, h);
+                b = hue2rgb(p, q, h - 1/3);
+            }
+            return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
+        }
+
+        // Draw background stars
+        function drawStars() {
+            stars.forEach(star => {
+                const twinkle = Math.sin(time * star.twinkleSpeed + star.twinklePhase);
+                const alpha = star.opacity * (0.5 + twinkle * 0.5);
+                
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+                ctx.fill();
+            });
+        }
+
+        // Animation loop
+        function animate() {
+            time += 0.016;
+            
+            // Clear with trail effect
+            ctx.fillStyle = 'rgba(10, 10, 10, 0.2)';
+            ctx.fillRect(0, 0, width, height);
+            
+            // Draw stars
+            drawStars();
+            
+            // Update and draw particles
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+            
+            requestAnimationFrame(animate);
+        }
+        animate();
+
+        // Hand tracking setup
+        const videoElement = document.getElementById('inputVideo');
+        
+        function onResults(results) {
+            const statusEl = document.getElementById('status');
+            
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                const landmarks = results.multiHandLandmarks[0];
+                
+                // Calculate hand position (average of wrist and middle finger base)
+                const wrist = landmarks[0];
+                const middleBase = landmarks[9];
+                handPosition.x = 1 - (wrist.x + middleBase.x) / 2; // Mirror x
+                handPosition.y = (wrist.y + middleBase.y) / 2;
+                
+                // Detect gesture
+                if (!isForcedShape) {
+                    currentGesture = detectGesture(landmarks);
+                }
+                
+                statusEl.textContent = `Terdeteksi: ${getGestureName(currentGesture)}`;
+                statusEl.classList.add('detected');
+            } else {
+                if (!isForcedShape) {
+                    currentGesture = 'none';
+                }
+                statusEl.textContent = 'Menunggu tangan...';
+                statusEl.classList.remove('detected');
+            }
+        }
+
+        function detectGesture(landmarks) {
+            // Finger tip indices: 4 (thumb), 8 (index), 12 (middle), 16 (ring), 20 (pinky)
+            // Finger base indices: 2, 5, 9, 13, 17
+            
+            const fingers = [];
+            const fingerTips = [8, 12, 16, 20];
+            const fingerBases = [5, 9, 13, 17];
+            
+            // Check if fingers are extended (tip higher than base, considering y increases downward)
+            for (let i = 0; i < 4; i++) {
+                const tip = landmarks[fingerTips[i]];
+                const base = landmarks[fingerBases[i]];
+                // Extended if tip is above base (smaller y)
+                fingers.push(tip.y < base.y - 0.05);
+            }
+            
+            const [indexExtended, middleExtended, ringExtended, pinkyExtended] = fingers;
+            
+            // Check thumb
+            const thumbTip = landmarks[4];
+            const thumbBase = landmarks[2];
+            const thumbExtended = thumbTip.x < thumbBase.x; // Adjust based on hand orientation
+            
+            // Metal / Rock sign: index and pinky extended, middle and ring folded
+            if (indexExtended && !middleExtended && !ringExtended && pinkyExtended) {
+                return 'metal';
+            }
+            
+            // Peace sign: index and middle extended, others folded
+            if (indexExtended && middleExtended && !ringExtended && !pinkyExtended) {
+                return 'peace';
+            }
+            
+            // Fist: all fingers folded
+            if (!indexExtended && !middleExtended && !ringExtended && !pinkyExtended) {
+                return 'fist';
+            }
+            
+            // Open palm: all fingers extended
+            if (indexExtended && middleExtended && ringExtended && pinkyExtended) {
+                return 'open';
+            }
+            
+            return currentGesture;
+        }
+
+        function getGestureName(gesture) {
+            const names = {
+                'fist': 'Saturnus ✊',
+                'open': 'Terbuka ✋',
+                'peace': 'Teks ✌️',
+                'metal': 'Hati 🤘',
+                'none': 'Tidak ada'
+            };
+            return names[gesture] || gesture;
+        }
+
+        // Initialize MediaPipe Hands
+        const hands = new Hands({locateFile: (file) => {
+            return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+        }});
+
+        hands.setOptions({
+            maxNumHands: 1,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.5,
+            minTrackingConfidence: 0.5
+        });
+
+        hands.onResults(onResults);
+
+        // Camera setup
+        const camera = new Camera(videoElement, {
+            onFrame: async () => {
+                await hands.send({image: videoElement});
+            },
+            width: 320,
+            height: 240
+        });
+
+        camera.start()
+            .then(() => {
+                document.getElementById('loading').classList.add('hidden');
+            })
+            .catch(err => {
+                console.error('Camera error:', err);
+                document.getElementById('loading').innerHTML = '<p>Error mengakses kamera. Pastikan izin kamera diberikan.</p>';
+            });
+
+        // UI Functions
+        const menuBtn = document.getElementById('menuBtn');
+        const menuDropdown = document.getElementById('menuDropdown');
+
+        menuBtn.addEventListener('click', () => {
+            menuBtn.classList.toggle('active');
+            menuDropdown.classList.toggle('active');
+        });
+
+        function toggleSubmenu(id) {
+            const submenu = document.getElementById(id);
+            submenu.classList.toggle('active');
+        }
+
+        function showTutorial() {
+            closeAllMenus();
+            document.getElementById('tutorialModal').classList.add('active');
+        }
+
+        function showTextEdit() {
+            closeAllMenus();
+            document.getElementById('textEditModal').classList.add('active');
+            document.getElementById('textInput').value = customText;
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('active');
+        }
+
+        function closeAllMenus() {
+            menuBtn.classList.remove('active');
+            menuDropdown.classList.remove('active');
+            document.querySelectorAll('.submenu').forEach(s => s.classList.remove('active'));
+        }
+
+        function saveText() {
+            const newText = document.getElementById('textInput').value.trim();
+            if (newText) {
+                customText = newText.toUpperCase();
+                closeModal('textEditModal');
+            }
+        }
+
+        function forceShape(shape) {
+            closeAllMenus();
+            currentGesture = shape;
+            isForcedShape = true;
+            
+            // Clear previous timer
+            if (forcedShapeTimer) {
+                clearTimeout(forcedShapeTimer);
+            }
+            
+            // Reset after 5 seconds
+            forcedShapeTimer = setTimeout(() => {
+                isForcedShape = false;
+                currentGesture = 'none';
+            }, 5000);
+            
+            // Update status
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = `Manual: ${getGestureName(shape)}`;
+            statusEl.classList.add('detected');
+        }
+
+        // Close menus when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.menu-btn') && !e.target.closest('.menu-dropdown')) {
+                closeAllMenus();
+            }
+        });
+
+        // Close modals on escape
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.modal').forEach(m => m.classList.remove('active'));
+            }
+        });
+
+        // Handle visibility change
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                // Pause expensive operations
+            } else {
+                // Resume
+            }
+        });
+    </script>
+</body>
+</html>
